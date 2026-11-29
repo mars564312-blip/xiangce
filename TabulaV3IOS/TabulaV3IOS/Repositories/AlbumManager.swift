@@ -198,6 +198,19 @@ final class AlbumManager: ObservableObject {
         metadataStore.save(meta)
         Task { await loadAlbums() }
     }
+
+    /// 按传入的 id 顺序保存相册排序（供图集页拖拽排序 / 置顶）
+    func setAlbumOrder(ids: [String]) async {
+        let all = metadataStore.allMetadata()
+        for (index, id) in ids.enumerated() {
+            guard let album = albums.first(where: { $0.id == id }) else { continue }
+            var meta = all[album.name]
+                ?? AlbumMetadata(name: album.name, id: album.isSystemAlbum ? album.id : nil)
+            meta.order = index
+            metadataStore.save(meta)
+        }
+        await loadAlbums()
+    }
 }
 
 enum AlbumError: LocalizedError {
