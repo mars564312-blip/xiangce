@@ -6,8 +6,8 @@ import Foundation
 /// 纯 Swift 实现，不依赖 UIKit/Photos，可直接在单元测试里跑。
 final class SimilarGroupDetector {
 
-    /// 时间窗口：只比较 10 分钟内的照片对
-    static let timeWindowMs: Int64 = 10 * 60 * 1000
+    /// 时间窗口：只比较 15 分钟内的照片对（连拍/同场景通常集中在此窗口）
+    static let timeWindowMs: Int64 = 15 * 60 * 1000
     /// 单组最大照片数
     static let maxGroupSize = 50
     /// 超过后提高合并门槛
@@ -32,7 +32,8 @@ final class SimilarGroupDetector {
             for j in (i + 1)..<sorted.count {
                 let timeDiff = sorted[j].dateModified - sorted[i].dateModified
                 if timeDiff > Self.timeWindowMs { break }
-                if metaScore(sorted[i], sorted[j]) >= 25 {
+                // 降低预筛门槛，让尺寸不同的相似照片也能进入哈希验证阶段
+                if metaScore(sorted[i], sorted[j]) >= 18 {
                     candidatePairs.append((i, j))
                     candidateIndices.insert(i)
                     candidateIndices.insert(j)
@@ -128,14 +129,14 @@ final class SimilarGroupDetector {
         return PerceptualHash.hammingDistance(ha, hb)
     }
 
-    /// 连边判断（对应 shouldConnect）
+    /// 连边判断（收紧阈值：64 位 dHash 距离 >10 基本不是同一场景，避免误判）
     private func shouldConnect(score: Float, distance: Int?) -> Bool {
-        guard let distance else { return false } // iOS 侧都能算到哈希，简化掉 Android 的 hash 缺失分支
+        guard let distance else { return false }
         return switch distance {
-        case ...6: score >= 15
-        case ...10: score >= 30
-        case ...14: score >= 45
-        default: false
+        case ...3: true                       // 几乎相同，无需元数据支持
+        case ...6: score >= 18                // 很相似，需中等元数据
+        case ...9: score >= 38                // 可能相似，需强元数据（同尺寸+近时间）
+        default: false                        // 距离 >9 一律不连，避免把不同照片误判为相似
         }
     }
 
@@ -158,8 +159,8 @@ final class SimilarGroupDetector {
         guard let d = hashDistance(newPhoto, repPhoto, hashes: hashes) else {
             return timeDiff <= 60 && sameRes
         }
-        if d <= 8 { return true }
-        if d <= 12 { return sameRes || timeDiff <= 120 }
+        if d <= 4 { return true }
+        if d <= 8 { return sameRes && timeDiff <= 180 }
         return false
     }
 }
