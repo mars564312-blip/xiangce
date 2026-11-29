@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 卡片整理主界面（Slidebox 式交互）
+/// 卡片整理主界面（Slidebox 式交互 + 减法相册极简布局）
 /// - 上滑删除 / 下滑收藏 / 左滑跳过 / 右滑回看
 /// - 底部相册快捷栏：点一下即归类当前照片
 /// - 顶部撤销按钮：撤销最近一步操作
@@ -27,7 +27,9 @@ struct DeckScreen: View {
             cardStack
             albumQuickBar
         }
+        .appCanvas()
         .navigationTitle("整理")
+        .navigationBarTitleDisplayMode(.large)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -59,13 +61,12 @@ struct DeckScreen: View {
         }
     }
 
-    // MARK: - 顶部信息栏
-
+    // MARK: - 顶部信息栏（极简：进度 + 撤销）
     private var header: some View {
-        HStack {
-            Text("\(max(0, pendingImages.count - currentIndex)) 张待整理")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+        HStack(alignment: .firstTextBaseline) {
+            Text("还剩 \(max(0, pendingImages.count - currentIndex)) 张")
+                .font(.system(.subheadline, design: .rounded).weight(.medium))
+                .foregroundStyle(AppTheme.ink)
 
             Spacer()
 
@@ -73,18 +74,19 @@ struct DeckScreen: View {
                 Button {
                     Task { await viewModel.undo() }
                 } label: {
-                    Label("撤销\(label)", systemImage: "arrow.uturn.backward")
-                        .font(.caption)
+                    Label("撤销", systemImage: "arrow.uturn.backward")
+                        .font(.caption.weight(.medium))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
+                .foregroundStyle(AppTheme.clover)
             }
         }
-        .padding(.horizontal)
-        .padding(.top, 8)
+        .padding(.horizontal, 24)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
     }
 
     // MARK: - 卡片区
-
     private var cardStack: some View {
         Group {
             if let image = currentImage {
@@ -94,41 +96,41 @@ struct DeckScreen: View {
                 ) { action in
                     handle(action, for: image)
                 }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 12)
+                .padding(.horizontal, 26)
 
-                // 页指示
+                // 页指示（轻量）
                 Text("\(currentIndex + 1) / \(pendingImages.count)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(AppTheme.muted)
+                    .padding(.top, 12)
             } else {
                 ContentUnavailableView(
-                    "没有待整理的照片",
+                    "都整理好了",
                     systemImage: "checkmark.circle",
-                    description: Text("上下滑动整理，点底部相册归类")
+                    description: Text("没有待整理的照片了")
                 )
             }
         }
         .frame(maxHeight: .infinity)
     }
 
-    // MARK: - 底部相册快捷栏（Slidebox 招牌：点相册即归类）
-
+    // MARK: - 底部相册快捷栏（点相册即归类）
     private var albumQuickBar: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("点相册归类")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Text("归类到")
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(AppTheme.muted)
                 Spacer()
                 Button {
                     showingAlbumPicker = true
                 } label: {
-                    Image(systemName: "plus.circle")
-                        .font(.title3)
+                    Image(systemName: "plus")
+                        .font(.body.weight(.medium))
                 }
+                .foregroundStyle(AppTheme.clover)
             }
-            .padding(.horizontal)
+            .padding(.horizontal, 24)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
@@ -140,31 +142,30 @@ struct DeckScreen: View {
                                 advance()
                             }
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 7) {
                                 if let color = album.color {
-                                    Circle().fill(Color(argb: color)).frame(width: 10, height: 10)
+                                    Circle().fill(Color(argb: color)).frame(width: 9, height: 9)
                                 } else if let emoji = album.emoji {
                                     Text(emoji)
                                 }
                                 Text(album.name)
-                                    .font(.subheadline)
+                                    .font(.subheadline.weight(.medium))
                             }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(.regularMaterial, in: Capsule())
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 10)
+                            .background(AppTheme.canvas, in: Capsule())
                             .overlay(
-                                Capsule().strokeBorder(Color.accentColor.opacity(0.35), lineWidth: 1)
+                                Capsule().strokeBorder(AppTheme.clover.opacity(0.22), lineWidth: 1)
                             )
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal)
+                .padding(.horizontal, 24)
             }
         }
-        .padding(.vertical, 12)
-        .background(.bar)
-        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 0) }
+        .padding(.vertical, 16)
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - 手势处理
