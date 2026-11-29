@@ -44,7 +44,6 @@ private struct SimilarGroupRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            // 三张叠放的缩略图预览
             ZStack {
                 AppTheme.surface
                 Image(systemName: "square.on.square")
@@ -87,34 +86,30 @@ private struct SimilarGroupCompareView: View {
     @State private var showingConfirm = false
     @State private var viewingImage: ImageFile?
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 10)]
+    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 12)]
+
+    /// 实际要删除的 id（未手动勾选时为「除第一张外全部」）
+    private var idsToDelete: [String] {
+        selected.isEmpty ? group.images.dropFirst().map(\.id) : Array(selected)
+    }
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 10) {
+            LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(group.images) { image in
-                    ZStack(alignment: .topTrailing) {
-                        ThumbnailView(identifier: image.assetIdentifier)
-                            .aspectRatio(1, contentMode: .fill)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12)
-                                    .strokeBorder(selected.contains(image.id) ? AppTheme.clover : Color.clear, lineWidth: 3)
-                            )
-
-                        if selected.contains(image.id) {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.title2)
-                                .foregroundStyle(.white, AppTheme.clover)
-                                .padding(8)
-                        }
-                    }
+                    CompareCell(
+                        image: image,
+                        isSelected: selected.contains(image.id),
+                        isProtected: selected.isEmpty && image.id == group.images.first?.id
+                    )
                     .contentShape(Rectangle())
                     .onTapGesture {
-                        if selected.contains(image.id) {
-                            selected.remove(image.id)
-                        } else {
-                            selected.insert(image.id)
+                        withAnimation(.spring(response: 0.22, dampingFraction: 0.7)) {
+                            if selected.contains(image.id) {
+                                selected.remove(image.id)
+                            } else {
+                                selected.insert(image.id)
+                            }
                         }
                     }
                     .onLongPressGesture {
@@ -131,29 +126,31 @@ private struct SimilarGroupCompareView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("全选") {
                     let all = Set(group.images.dropLast().map(\.id))
-                    selected = selected.count == all.count ? [] : all
+                    withAnimation { selected = selected.count == all.count ? [] : all }
                 }
                 .foregroundStyle(AppTheme.clover)
             }
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                Text("点按勾选要删除的照片 · 长按查看大图")
+                Text(selectionHint)
                     .font(.caption)
                     .foregroundStyle(AppTheme.muted)
+                    .multilineTextAlignment(.center)
                 HStack(spacing: 12) {
                     Button {
-                        selected.removeAll()
+                        withAnimation { selected.removeAll() }
                     } label: {
                         Label("取消", systemImage: "xmark")
                     }
                     .buttonStyle(.bordered)
+                    .tint(AppTheme.cloverDeep)
                     .disabled(selected.isEmpty)
 
                     Button(role: .destructive) {
-                        showingConfirm = true
+                        performDelete()
                     } label: {
-                        Label(selected.isEmpty ? "保留一张，删除其余" : "删除所选 \(selected.count) 张", systemImage: "trash")
+                        Label(deleteButtonTitle, systemImage: "trash")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -165,19 +162,89 @@ private struct SimilarGroupCompareView: View {
         .alert("确认删除", isPresented: $showingConfirm) {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {
-                let ids = selected.isEmpty
-                    ? group.images.dropFirst().map(\.id)
-                    : Array(selected)
                 Task {
-                    await viewModel.deleteImages(ids)
+                    await viewModel.deleteImages(idsToDelete)
                     dismiss()
                 }
             }
         } message: {
-            Text("照片将移入「最近删除」，30 天内可恢复。每组至少保留 1 张。")
+            Text("将删除 \(idsToDelete.count) 张照片，移入「最近删除」，30 天内可恢复。每组至少保留 1 张。")
         }
         .sheet(item: $viewingImage) { image in
             PhotoPreviewSheet(image: image)
+        }
+    }
+
+    private var selectionHint: String {
+        if selected.isEmpty {
+            return "绿色描边 = 将删除 · 点按勾选 · 长按看大图（默认保留第一张）"
+        }
+        return "已选 \(selected.count) 张（绿色描边）· 至少保留 1 张"
+    }
+
+    private var deleteButtonTitle: String {
+        selected.isEmpty ? "保留一张，删除其余" : "删除所选 \(selected.count) 张"
+    }
+
+    private func performDelete() {
+        if viewModel.swipeSettings.confirmBeforeDelete {
+            showingConfirm = true
+        } else {
+            let ids = idsToDelete
+            Task {
+                await viewModel.deleteImages(ids)
+                dismiss()
+            }
+        }
+    }
+}
+
+/// 单个对比格：选中态用「深色遮罩 + 粗描边 + 大勾选角标 + 缩抬起」，未选中给空心圈提示
+private struct CompareCell: View {
+    let image: ImageFile
+    let isSelected: Bool
+    let isProtected: Bool
+
+    var body: some View {
+        ZStack(alignment: .topTrailing) {
+            ThumbnailView(identifier: image.assetIdentifier)
+                .aspectRatio(1, contentMode: .fill)
+                .overlay(isSelected ? Color.black.opacity(0.30) : Color.clear)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12)
+                        .strokeBorder(
+                            isSelected ? AppTheme.cloverDeep : Color.white.opacity(0.35),
+                            lineWidth: isSelected ? 4 : 1
+                        )
+                )
+                .scaleEffect(isSelected ? 0.90 : 1)
+
+            if isSelected {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(.white, AppTheme.cloverDeep)
+                    .shadow(color: .black.opacity(0.25), radius: 3, x: 0, y: 1)
+                    .padding(6)
+            } else {
+                Image(systemName: "circle")
+                    .font(.system(size: 22))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.35), radius: 2, x: 0, y: 1)
+                    .padding(8)
+            }
+        }
+        .animation(.spring(response: 0.25, dampingFraction: 0.7), value: isSelected)
+        .overlay(alignment: .bottomLeading) {
+            if isProtected {
+                Text("保留")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(AppTheme.clover, in: Capsule())
+                    .padding(6)
+            }
         }
     }
 }
@@ -204,9 +271,11 @@ private struct PhotoPreviewSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
+                        .foregroundStyle(AppTheme.clover)
                 }
             }
         }
+        .tint(AppTheme.cloverDeep)
         .task {
             let px = UIScreen.main.bounds.width * UIScreen.main.scale
             full = await repository.requestHighQualityImageAsync(
