@@ -1,5 +1,27 @@
 import SwiftUI
 
+// MARK: - 减法相册风格设计系统
+/// 低饱和、大留白、让照片本身成为视觉焦点
+enum AppTheme {
+    /// 米白画布
+    static let canvas = Color(uiColor: UIColor(red: 0.969, green: 0.965, blue: 0.949, alpha: 1))
+    /// 四叶草主色（低饱和墨绿）
+    static let clover = Color(uiColor: UIColor(red: 0.290, green: 0.545, blue: 0.427, alpha: 1))
+    /// 主要文字
+    static let ink = Color(uiColor: UIColor(red: 0.157, green: 0.169, blue: 0.157, alpha: 1))
+    /// 次要文字
+    static let muted = Color(uiColor: UIColor(red: 0.545, green: 0.557, blue: 0.545, alpha: 1))
+    /// 卡片圆角
+    static let radius: CGFloat = 22
+    static let radiusSmall: CGFloat = 14
+}
+
+extension View {
+    func appCanvas() -> some View {
+        background(AppTheme.canvas.ignoresSafeArea())
+    }
+}
+
 /// 主 Tab 结构（Android 版用 Compose Navigation，iOS 用 TabView）
 struct MainTabView: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
@@ -9,24 +31,19 @@ struct MainTabView: View {
         TabView {
             NavigationStack { DeckScreen() }
                 .tabItem { Label("整理", systemImage: "rectangle.stack") }
-
             NavigationStack { AlbumsScreen() }
-                .tabItem { Label("图集", systemImage: "folder.grid") }
-
+                .tabItem { Label("图集", systemImage: "square.grid.2x2") }
             NavigationStack { SettingsScreen() }
                 .tabItem { Label("设置", systemImage: "gearshape") }
         }
+        .tint(AppTheme.clover)
         .task { await viewModel.load() }
-        .overlay {
-            if viewModel.isLoading {
-                ProgressView().padding(.bottom, 60)
-            }
-        }
         .safeAreaInset(edge: .bottom) {
             if let toast = viewModel.toastMessage {
                 Text(toast)
                     .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 16)
+                    .foregroundStyle(AppTheme.ink)
+                    .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .background(.ultraThinMaterial, in: Capsule())
                     .padding(.bottom, 4)
