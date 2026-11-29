@@ -32,6 +32,9 @@ struct RootView: View {
                 PermissionView()
             }
         }
+        // 界面配色（画布/主色/文字）均为硬编码浅色，强制浅色模式，
+        // 避免系统深色模式下「未显式设色」的标题/按钮文字变白导致看不清。
+        .preferredColorScheme(.light)
         .animation(.default, value: permission.state)
     }
 }
