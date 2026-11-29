@@ -11,6 +11,32 @@ final class PhotoLibraryRepository {
 
     private let imageManager = PHImageManager.default()
 
+    /// 一次性门闩：PHImageManager.requestImage 在 .opportunistic / 从 iCloud 取图时
+    /// 会对同一个请求回调多次（先低清后高清）。若直接包在 withCheckedContinuation 里
+    /// resume 多次，Swift 会触发 "SWIFT TASK CONTINUATION MISUSE" 崩溃。
+    private final class OnceGate {
+        private let lock = NSLock()
+        private var fired = false
+        func fire(_ block: () -> Void) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard !fired else { return }
+            fired = true
+            block()
+        }
+    }
+
+    /// 异步请求缩略图：无论 Photos 回调几次，都只 resume 一次。
+    /// 这是修复"进主界面后闪退"的关键——所有缩略图加载都走这里。
+    func requestThumbnailAsync(for assetIdentifier: String, targetSize: CGSize) async -> UIImage? {
+        await withCheckedContinuation { continuation in
+            let gate = OnceGate()
+            _ = requestThumbnail(for: assetIdentifier, targetSize: targetSize) { image in
+                gate.fire { continuation.resume(returning: image) }
+            }
+        }
+    }
+
     /// 加载全部照片（对应 loadAllData）
     /// - Tabula 图集内的照片无需像 Android 那样靠路径前缀排除，
     ///   因为 iOS 的照片加入 Album 不产生副本、不新增 asset。
