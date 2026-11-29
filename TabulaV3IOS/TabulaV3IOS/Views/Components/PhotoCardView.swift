@@ -30,9 +30,12 @@ struct PhotoCardView: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
             .padding(12)
         }
-        .task {
-            let loaded = await repository.requestThumbnailAsync(
-                for: image.assetIdentifier, targetSize: CGSize(width: 300, height: 300)
+        .task(id: image.assetIdentifier) {
+            // 卡片接近全屏展示，按屏幕像素请求高清图，避免 300px 缩略图放大的糊感
+            let side = UIScreen.main.bounds.width * UIScreen.main.scale
+            let loaded = await repository.requestHighQualityImageAsync(
+                for: image.assetIdentifier,
+                targetSize: CGSize(width: side, height: side)
             )
             thumbnail = loaded
         }
