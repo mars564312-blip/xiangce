@@ -52,7 +52,7 @@
 		F645F8A47B8B493CBEF399EA /* SettingsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/SettingsScreen.swift; sourceTree = "<group>"; };
 		C3EA5C6B9615424E8456959A /* SimilarGroupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/SimilarGroupsView.swift; sourceTree = "<group>"; };
 		AF40E8A8AE164EDABCD62DDB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = TabulaV3IOS/TabulaV3IOS/Info.plist; sourceTree = "<group>"; };
-		0BB78889F8A849FB8FFDB79C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = TabulaV3IOS/Resources/Assets.xcassets; sourceTree = "<group>"; };
+		0BB78889F8A849FB8FFDB79C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = TabulaV3IOS/TabulaV3IOS/Resources/Assets.xcassets; sourceTree = "<group>"; };
 
 		55DC887941A7456987EBB879 /* Products */ = {
 			isa = PBXGroup;
