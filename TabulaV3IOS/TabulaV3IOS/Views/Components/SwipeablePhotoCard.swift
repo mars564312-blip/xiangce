@@ -20,16 +20,12 @@ struct SwipeablePhotoCard: View {
     }
 
     private var progress: CGFloat {
-        // 归一化拖拽距离，用于提示透明度
         min(1, max(0, abs(drag.height) / threshold))
     }
 
     var body: some View {
         ZStack {
-            // 底层：方向提示
             backdrop
-
-            // 卡片本体
             PhotoCardView(image: image)
                 .offset(drag)
                 .rotationEffect(.degrees(Double(drag.width / 24)))
@@ -39,14 +35,12 @@ struct SwipeablePhotoCard: View {
         .gesture(
             DragGesture(minimumDistance: 30)
                 .onChanged { value in
-                    // 只响应水平位移的卡片倾斜；垂直也允许
                     drag = value.translation
                 }
                 .onEnded { value in
                     let t = value.translation
                     let action: SwipeAction?
                     if abs(t.height) > abs(t.width) {
-                        // 垂直优先
                         if t.height < -threshold {
                             action = .delete
                         } else if t.height > threshold {
@@ -63,9 +57,7 @@ struct SwipeablePhotoCard: View {
                             action = nil
                         }
                     }
-                    if let action {
-                        onAction(action)
-                    }
+                    if let action { onAction(action) }
                     withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                         drag = .zero
                     }
@@ -76,58 +68,54 @@ struct SwipeablePhotoCard: View {
     @ViewBuilder
     private var backdrop: some View {
         if drag.height < -20 {
-            // 上滑 → 删除
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.red.opacity(0.18 + 0.35 * progress))
+            RoundedRectangle(cornerRadius: AppTheme.radius)
+                .fill(Color.red.opacity(0.16 + 0.34 * progress))
                 .overlay(
                     VStack {
-                        Label("上滑删除", systemImage: "trash.fill")
+                        Label("删除", systemImage: "trash.fill")
                             .font(.headline)
-                        Text("移入「最近删除」，30 天内可恢复")
+                        Text("移入「最近删除」")
                             .font(.caption)
                         Spacer()
                     }
-                    .padding(.top, 40)
+                    .padding(.top, 44)
                     .foregroundStyle(.red)
                 )
         } else if drag.height > 20 {
-            // 下滑 → 收藏
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.yellow.opacity(0.15 + 0.4 * progress))
+            RoundedRectangle(cornerRadius: AppTheme.radius)
+                .fill(Color.yellow.opacity(0.14 + 0.38 * progress))
                 .overlay(
                     VStack {
                         Spacer()
-                        Label(isFavorite ? "下滑取消收藏" : "下滑收藏", systemImage: isFavorite ? "star.slash.fill" : "star.fill")
+                        Label(isFavorite ? "取消收藏" : "收藏", systemImage: isFavorite ? "star.slash.fill" : "star.fill")
                             .font(.headline)
-                            .padding(.bottom, 40)
+                            .padding(.bottom, 44)
                     }
                     .foregroundStyle(.orange)
                 )
         } else if drag.width < -20 {
-            // 左滑 → 跳过
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.blue.opacity(0.12 + 0.3 * min(1, abs(drag.width) / threshold)))
+            RoundedRectangle(cornerRadius: AppTheme.radius)
+                .fill(AppTheme.clover.opacity(0.10 + 0.26 * min(1, abs(drag.width) / threshold)))
                 .overlay(
                     HStack {
                         Spacer()
-                        Label("跳过 →", systemImage: "forward.fill")
+                        Label("跳过", systemImage: "forward.fill")
                             .font(.headline)
                             .padding(.trailing, 24)
                     }
-                    .foregroundStyle(.blue)
+                    .foregroundStyle(AppTheme.clover)
                 )
         } else if drag.width > 20 {
-            // 右滑 → 回看
-            RoundedRectangle(cornerRadius: 20)
-                .fill(Color.green.opacity(0.12 + 0.3 * min(1, abs(drag.width) / threshold)))
+            RoundedRectangle(cornerRadius: AppTheme.radius)
+                .fill(Color.blue.opacity(0.10 + 0.26 * min(1, abs(drag.width) / threshold)))
                 .overlay(
                     HStack {
-                        Label("← 回看", systemImage: "backward.fill")
+                        Label("回看", systemImage: "backward.fill")
                             .font(.headline)
                             .padding(.leading, 24)
                         Spacer()
                     }
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.blue)
                 )
         }
     }
