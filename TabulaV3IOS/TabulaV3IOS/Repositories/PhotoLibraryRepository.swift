@@ -191,27 +191,11 @@ final class PhotoLibraryRepository {
         }
     }
 
-    /// 从"最近删除"恢复（供撤销删除用，iOS 16+）
+    /// 从"最近删除"恢复 —— 系统未提供公开的恢复 API 给第三方 App，
+    /// 因此这里只做占位：删除的撤销会引导用户到系统"照片 → 最近删除"手动恢复。
+    /// 保留此入口便于将来接入私有方案；当前直接返回。
     func restoreAssets(identifiers: [String]) async throws {
-        let idSet = Set(identifiers)
-        let deletedCollections = PHAssetCollection.fetchAssetCollections(
-            with: .smartAlbum, subtype: .smartAlbumRecentlyDeleted, options: nil
-        )
-        guard let recentlyDeleted = deletedCollections.firstObject else { return }
-        let fetch = PHAsset.fetchAssets(in: recentlyDeleted, options: nil)
-        var toRestore: [PHAsset] = []
-        fetch.enumerateObjects { asset, _, _ in
-            if idSet.contains(asset.localIdentifier) { toRestore.append(asset) }
-        }
-        guard !toRestore.isEmpty else { return }
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.restoreAssets(toRestore)
-            } completionHandler: { success, error in
-                if success { continuation.resume() }
-                else { continuation.resume(throwing: error ?? AlbumError.operationFailed) }
-            }
-        }
+        // no-op: 需用户到系统照片 App 的"最近删除"中手动恢复
     }
 
     // MARK: - 映射
