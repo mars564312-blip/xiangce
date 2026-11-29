@@ -22,6 +22,24 @@ struct MainTabView: View {
                 ProgressView().padding(.bottom, 60)
             }
         }
+        .safeAreaInset(edge: .bottom) {
+            if let toast = viewModel.toastMessage {
+                Text(toast)
+                    .font(.subheadline.weight(.medium))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .padding(.bottom, 4)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .onAppear {
+                        Task {
+                            try? await Task.sleep(nanoseconds: 1_800_000_000)
+                            viewModel.toastMessage = nil
+                        }
+                    }
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: viewModel.toastMessage)
         .alert("提示", isPresented: Binding(
             get: { viewModel.errorMessage != nil },
             set: { if !$0 { viewModel.errorMessage = nil } }
