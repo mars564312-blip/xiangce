@@ -157,6 +157,63 @@ final class PhotoLibraryRepository {
         PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
     }
 
+    // MARK: - 收藏（对应 Slidebox 下滑标记收藏）
+
+    /// 读取收藏状态（PHAsset.isFavorite，与系统"照片"App 的收藏互通）
+    func isFavorite(assetIdentifier: String) -> Bool {
+        asset(withIdentifier: assetIdentifier)?.isFavorite ?? false
+    }
+
+    /// 设置收藏：写入系统照片库，"照片"App 里也能看到
+    func setFavorite(assetIdentifier: String, favorite: Bool) async throws {
+        guard let asset = asset(withIdentifier: assetIdentifier) else { return }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest(for: asset).isFavorite = favorite
+            } completionHandler: { success, error in
+                if success { continuation.resume() }
+                else { continuation.resume(throwing: error ?? AlbumError.operationFailed) }
+            }
+        }
+    }
+
+    /// 批量删除（进入"最近删除"，30 天内可恢复）—— Slidebox 上滑删除用
+    func deleteAssets(identifiers: [String]) async throws {
+        let assets = identifiers.compactMap { asset(withIdentifier: $0) }
+        guard !assets.isEmpty else { return }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.deleteAssets(NSArray(array: assets))
+            } completionHandler: { success, error in
+                if success { continuation.resume() }
+                else { continuation.resume(throwing: error ?? AlbumError.operationFailed) }
+            }
+        }
+    }
+
+    /// 从"最近删除"恢复（供撤销删除用，iOS 16+）
+    func restoreAssets(identifiers: [String]) async throws {
+        let idSet = Set(identifiers)
+        let deletedCollections = PHAssetCollection.fetchAssetCollections(
+            with: .smartAlbum, subtype: .smartAlbumRecentlyDeleted, options: nil
+        )
+        guard let recentlyDeleted = deletedCollections.firstObject else { return }
+        let fetch = PHAsset.fetchAssets(in: recentlyDeleted, options: nil)
+        var toRestore: [PHAsset] = []
+        fetch.enumerateObjects { asset, _, _ in
+            if idSet.contains(asset.localIdentifier) { toRestore.append(asset) }
+        }
+        guard !toRestore.isEmpty else { return }
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            PHPhotoLibrary.shared().performChanges {
+                PHAssetChangeRequest.restoreAssets(toRestore)
+            } completionHandler: { success, error in
+                if success { continuation.resume() }
+                else { continuation.resume(throwing: error ?? AlbumError.operationFailed) }
+            }
+        }
+    }
+
     // MARK: - 映射
 
     private static func map(asset: PHAsset, bucketDisplayName: String?) -> ImageFile {
