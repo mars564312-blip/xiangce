@@ -2,6 +2,66 @@ import Foundation
 import Photos
 import SwiftUI
 
+// MARK: - 手势动作配置（Slidebox 式：上滑/下滑可自定义）
+
+/// 单个方向绑定的动作
+struct SwipeActionConfig: Codable, Hashable {
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case delete, favorite, classify, skip, none
+        var id: String { rawValue }
+        var label: String {
+            switch self {
+            case .delete: return "删除"
+            case .favorite: return "收藏"
+            case .classify: return "归类到相册"
+            case .skip: return "跳过"
+            case .none: return "无操作"
+            }
+        }
+        var symbol: String {
+            switch self {
+            case .delete: return "trash.fill"
+            case .favorite: return "star.fill"
+            case .classify: return "folder.badge.plus"
+            case .skip: return "forward.fill"
+            case .none: return "slash"
+            }
+        }
+    }
+    var kind: Kind
+    /// kind == .classify 时目标相册 id
+    var albumID: String?
+    /// 目标相册名（缓存，供卡片滑动提示直接显示）
+    var albumName: String?
+
+    static let deleteDefault = SwipeActionConfig(kind: .delete, albumID: nil, albumName: nil)
+    static let favoriteDefault = SwipeActionConfig(kind: .favorite, albumID: nil, albumName: nil)
+}
+
+/// 手势设置（持久化到 UserDefaults）
+struct SwipeSettings: Codable {
+    var up: SwipeActionConfig = .deleteDefault
+    var down: SwipeActionConfig = .favoriteDefault
+    /// 删除前是否需要二次确认（默认关闭，减少打扰）
+    var confirmBeforeDelete: Bool = false
+}
+
+extension SwipeSettings {
+    private static let storeKey = "tabula.swipe.settings.v1"
+
+    static func load() -> SwipeSettings {
+        guard let data = UserDefaults.standard.data(forKey: storeKey),
+              let decoded = try? JSONDecoder().decode(SwipeSettings.self, from: data)
+        else { return SwipeSettings() }
+        return decoded
+    }
+
+    func save() {
+        guard let data = try? JSONEncoder().encode(self) else { return }
+        UserDefaults.standard.set(data, forKey: Self.storeKey)
+    }
+}
+
 /// 照片整理主视图模型（对应 Android 的 DeckScreen + MainActivity 的状态整合）
 @MainActor
 final class PhotoLibraryViewModel: ObservableObject {
@@ -12,6 +72,11 @@ final class PhotoLibraryViewModel: ObservableObject {
     @Published var errorMessage: String?
 
     @Published var sortOrder: SortOrder = .dateModifiedDesc
+
+    /// 手势自定义设置（上滑/下滑动作 + 删除确认开关），修改后自动持久化
+    @Published var swipeSettings: SwipeSettings = SwipeSettings.load() {
+        didSet { swipeSettings.save() }
+    }
 
     /// Slidebox 式撤销栈：记录最近一步操作，支持"撤销上一步"
     @Published private(set) var lastActionLabel: String?
@@ -173,6 +238,45 @@ final class PhotoLibraryViewModel: ObservableObject {
     /// 当前照片是否收藏
     func isFavorite(_ image: ImageFile) -> Bool {
         repository.isFavorite(assetIdentifier: image.assetIdentifier)
+    }
+
+    /// 应用某个自定义滑动动作到指定照片（供上滑/下滑统一调用）
+    /// - Returns: 该动作是否会推进到下一张（删除/归类/跳过会前进，收藏/无操作停在原地）
+    @discardableResult
+    func applySwipeAction(_ config: SwipeActionConfig, to image: ImageFile) async -> Bool {
+        switch config.kind {
+        case .delete:
+            await deleteImages([image.id])
+            return true
+        case .favorite:
+            await toggleFavorite(image: image)
+            return false
+        case .classify:
+            guard let albumID = config.albumID,
+                  let album = albums.first(where: { $0.id == albumID })
+            else {
+                toastMessage = "请先到设置里选择要归类的相册"
+                return false
+            }
+            await addImages([image.id], to: album)
+            return true
+        case .skip, .none:
+            return false
+        }
+    }
+
+    /// 配置对应的简短展示名（用于滑动提示）
+    func swipeLabel(_ config: SwipeActionConfig) -> String {
+        switch config.kind {
+        case .classify:
+            if let albumID = config.albumID,
+               let album = albums.first(where: { $0.id == albumID }) {
+                return album.name
+            }
+            return "归类"
+        default:
+            return config.kind.label
+        }
     }
 
     func createAlbum(name: String, color: Int64? = nil) async {
