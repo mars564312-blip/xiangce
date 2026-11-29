@@ -72,4 +72,44 @@ enum PerceptualHash {
         )
         return image.flatMap { computeDHash($0) }
     }
+
+    /// 拉普拉斯方差：衡量图像清晰度。值越小越模糊。
+    /// 对小图（如 120px 缩略图）计算，开销低，适合批量模糊筛查。
+    static func blurVariance(_ image: UIImage) -> Float? {
+        guard let cgImage = image.cgImage else { return nil }
+        let side = 32
+        let colorSpace = CGColorSpaceCreateDeviceGray()
+        guard let context = CGContext(
+            data: nil,
+            width: side,
+            height: side,
+            bitsPerComponent: 8,
+            bytesPerRow: side,
+            space: colorSpace,
+            bitmapInfo: CGImageAlphaInfo.none.rawValue
+        ) else { return nil }
+
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+        guard let data = context.data else { return nil }
+        let pixels = data.bindMemory(to: UInt8.self, capacity: side * side)
+
+        func gray(_ x: Int, _ y: Int) -> Float {
+            Float(pixels[y * side + x])
+        }
+
+        var values: [Float] = []
+        values.reserveCapacity((side - 2) * (side - 2))
+        for y in 1..<(side - 1) {
+            for x in 1..<(side - 1) {
+                let lap = 4 * gray(x, y)
+                    - gray(x - 1, y) - gray(x + 1, y)
+                    - gray(x, y - 1) - gray(x, y + 1)
+                values.append(lap)
+            }
+        }
+        guard !values.isEmpty else { return nil }
+        let mean = values.reduce(0, +) / Float(values.count)
+        let variance = values.reduce(Float(0)) { $0 + ($1 - mean) * ($1 - mean) } / Float(values.count)
+        return variance
+    }
 }
