@@ -9,7 +9,7 @@ final class PhotoLibraryViewModel: ObservableObject {
     @Published private(set) var albums: [Album] = []
     @Published private(set) var similarGroups: [SimilarGroup] = []
     @Published private(set) var isLoading = false
-    @Published private(set) var errorMessage: String?
+    @Published var errorMessage: String?
 
     @Published var sortOrder: SortOrder = .dateModifiedDesc
 
