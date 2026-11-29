@@ -9,6 +9,8 @@ enum AppTheme {
     static let surface = Color(uiColor: UIColor(red: 1.0, green: 1.0, blue: 1.0, alpha: 1))
     /// 四叶草主色
     static let clover = Color(uiColor: UIColor(red: 0.290, green: 0.545, blue: 0.427, alpha: 1))
+    /// 加深的四叶草色：用作按钮底色，确保白字有足够对比度（浅色背景不再出现白字看不清）
+    static let cloverDeep = Color(uiColor: UIColor(red: 0.16, green: 0.40, blue: 0.29, alpha: 1))
     /// 主文字
     static let ink = Color(uiColor: UIColor(red: 0.145, green: 0.153, blue: 0.145, alpha: 1))
     /// 次文字
@@ -118,6 +120,7 @@ struct MainTabView: View {
                     .foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Button("选择更多照片") { permission.presentLimitedLibraryPicker() }
                     .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.cloverDeep)
             }
             .padding()
             .presentationDetents([.medium])
