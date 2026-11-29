@@ -22,6 +22,7 @@
 		5E7E9EAA2BEE4F6DA59D5E69 /* AlbumsScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B114173BD19D404BBDE32F27 /* AlbumsScreen.swift */; };
 		46A30C1F5ED9465CB03BADC3 /* AlbumPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF42F16974E94F4F8F4B95FF /* AlbumPickerSheet.swift */; };
 		35909EA37D534801957A7BE1 /* PhotoCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DBF1F0EB7764FA89B469160 /* PhotoCardView.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* SwipeablePhotoCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* SwipeablePhotoCard.swift */; };
 		6D9FA9991DCA4D50994FE328 /* DeckScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABE5B8B70A0741AFBA854701 /* DeckScreen.swift */; };
 		1C20FB0B8034401990868282 /* MainTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C1442099D345DE91658F8D /* MainTabView.swift */; };
 		B3FE9F165ED84C56A9AC9468 /* PermissionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9D7CB4424942098372A269 /* PermissionView.swift */; };
@@ -46,6 +47,7 @@
 		B114173BD19D404BBDE32F27 /* AlbumsScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/AlbumsScreen.swift; sourceTree = "<group>"; };
 		EF42F16974E94F4F8F4B95FF /* AlbumPickerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/Components/AlbumPickerSheet.swift; sourceTree = "<group>"; };
 		1DBF1F0EB7764FA89B469160 /* PhotoCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/Components/PhotoCardView.swift; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* SwipeablePhotoCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/Components/SwipeablePhotoCard.swift; sourceTree = "<group>"; };
 		ABE5B8B70A0741AFBA854701 /* DeckScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/DeckScreen.swift; sourceTree = "<group>"; };
 		08C1442099D345DE91658F8D /* MainTabView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/MainTabView.swift; sourceTree = "<group>"; };
 		AB9D7CB4424942098372A269 /* PermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabulaV3IOS/TabulaV3IOS/Views/PermissionView.swift; sourceTree = "<group>"; };
@@ -83,6 +85,7 @@
 				B114173BD19D404BBDE32F27 /* AlbumsScreen.swift */,
 				EF42F16974E94F4F8F4B95FF /* AlbumPickerSheet.swift */,
 				1DBF1F0EB7764FA89B469160 /* PhotoCardView.swift */,
+				B2C3D4E5F60718293A4B5C6D /* SwipeablePhotoCard.swift */,
 				ABE5B8B70A0741AFBA854701 /* DeckScreen.swift */,
 				08C1442099D345DE91658F8D /* MainTabView.swift */,
 				AB9D7CB4424942098372A269 /* PermissionView.swift */,
