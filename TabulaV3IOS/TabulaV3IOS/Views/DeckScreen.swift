@@ -173,6 +173,7 @@ struct DeckScreen: View {
                                 }
                                 Text(album.name)
                                     .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(AppTheme.ink)
                             }
                             .padding(.horizontal, 15)
                             .padding(.vertical, 10)
