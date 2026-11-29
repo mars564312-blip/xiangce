@@ -67,10 +67,9 @@ enum PerceptualHash {
         assetIdentifier: String,
         repository: PhotoLibraryRepository
     ) async -> Int64? {
-        await withCheckedContinuation { continuation in
-            repository.requestThumbnail(for: assetIdentifier, targetSize: CGSize(width: 64, height: 64)) { image in
-                continuation.resume(returning: image.flatMap { computeDHash($0) })
-            }
-        }
+        let image = await repository.requestThumbnailAsync(
+            for: assetIdentifier, targetSize: CGSize(width: 64, height: 64)
+        )
+        return image.flatMap { computeDHash($0) }
     }
 }
