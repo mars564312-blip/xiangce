@@ -49,7 +49,7 @@ final class AlbumManager: ObservableObject {
             .filter { !systemNames.contains($0.name) }
             .map { meta in
                 Album(
-                    id: meta.id,
+                    id: meta.id ?? UUID().uuidString,
                     name: meta.name,
                     color: meta.color,
                     order: meta.order,
@@ -103,7 +103,7 @@ final class AlbumManager: ObservableObject {
             return
         }
         let identifier = album.id
-        PHPhotoLibrary.shared().performChanges {
+        try await PHPhotoLibrary.shared().performChanges {
             let collections = PHAssetCollection.fetchAssetCollections(
                 withLocalIdentifiers: [identifier], options: nil
             )
@@ -124,7 +124,7 @@ final class AlbumManager: ObservableObject {
             return
         }
         let identifier = album.id
-        PHPhotoLibrary.shared().performChanges {
+        try await PHPhotoLibrary.shared().performChanges {
             let collections = PHAssetCollection.fetchAssetCollections(
                 withLocalIdentifiers: [identifier], options: nil
             )
