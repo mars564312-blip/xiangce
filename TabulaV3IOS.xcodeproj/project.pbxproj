@@ -162,6 +162,7 @@
 				5E7E9EAA2BEE4F6DA59D5E69 /* AlbumsScreen.swift in Sources */,
 				46A30C1F5ED9465CB03BADC3 /* AlbumPickerSheet.swift in Sources */,
 				35909EA37D534801957A7BE1 /* PhotoCardView.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* SwipeablePhotoCard.swift in Sources */,
 				6D9FA9991DCA4D50994FE328 /* DeckScreen.swift in Sources */,
 				1C20FB0B8034401990868282 /* MainTabView.swift in Sources */,
 				B3FE9F165ED84C56A9AC9468 /* PermissionView.swift in Sources */,
