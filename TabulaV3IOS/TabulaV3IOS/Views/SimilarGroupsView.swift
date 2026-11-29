@@ -15,7 +15,7 @@ struct SimilarGroupsView: View {
                 } label: {
                     HStack {
                         Image(systemName: "square.on.square")
-                            .foregroundStyle(.accentColor)
+                            .foregroundStyle(Color.accentColor)
                         Text("\(group.size) 张相似照片")
                         Spacer()
                         Text(durationLabel(group.durationMs)).font(.caption).foregroundStyle(.secondary)
