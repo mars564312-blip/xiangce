@@ -28,6 +28,20 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 8)
 
+                // 整理统计
+                VStack(spacing: 12) {
+                    SectionTitle(text: "整理记录")
+                    HStack(spacing: 0) {
+                        statCell(value: "\(viewModel.todayCount)", label: "今日整理")
+                        Divider().frame(height: 36)
+                        statCell(value: "\(viewModel.stats.totalProcessed)", label: "累计整理")
+                        Divider().frame(height: 36)
+                        statCell(value: "\(viewModel.streak)", label: "连续天数")
+                    }
+                    .padding(.vertical, 16)
+                    .surfaceCard()
+                }
+
                 // 整理
                 VStack(spacing: 12) {
                     SectionTitle(text: "整理")
@@ -39,9 +53,67 @@ struct SettingsScreen: View {
                                        value: "\(viewModel.similarGroups.count) 组", chevron: true)
                         }
                         .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 36)
+
+                        NavigationLink {
+                            SmartCleanupView()
+                        } label: {
+                            settingRow(icon: "wand.and.stars", title: "智能清理",
+                                       value: "截图 / 连拍 / 模糊", chevron: true)
+                        }
+                        .buttonStyle(.plain)
                     }
                     .padding(14)
                     .surfaceCard()
+                }
+
+                // 整理任务
+                VStack(spacing: 12) {
+                    SectionTitle(text: "整理任务")
+                    VStack(spacing: 0) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "number")
+                                .font(.body)
+                                .foregroundStyle(AppTheme.clover)
+                                .frame(width: 24)
+                            Text("每批张数")
+                                .font(.subheadline)
+                                .foregroundStyle(AppTheme.ink)
+                            Spacer()
+                            Picker("", selection: $viewModel.taskSettings.batchSize) {
+                                ForEach(TaskSettings.batchOptions, id: \.self) { n in
+                                    Text("\(n) 张").tag(n)
+                                }
+                            }
+                            .pickerStyle(.menu)
+                            .tint(AppTheme.clover)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                        .padding(.vertical, 6)
+
+                        Divider().padding(.leading, 36)
+
+                        Toggle(isOn: $viewModel.taskSettings.randomOrder.animation()) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "shuffle")
+                                    .font(.body)
+                                    .foregroundStyle(AppTheme.clover)
+                                    .frame(width: 24)
+                                Text("随机抽取")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.ink)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .padding(14)
+                    .surfaceCard()
+
+                    Text("每次进入整理页会抽取设定张数的照片；关闭随机则按当前排序取前 N 张。整理页右上角可随时「换一批」。")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 // 手势设置
@@ -157,6 +229,18 @@ struct SettingsScreen: View {
             SwipeConfigSheet(direction: direction)
                 .environmentObject(viewModel)
         }
+    }
+
+    private func statCell(value: String, label: String) -> some View {
+        VStack(spacing: 4) {
+            Text(value)
+                .font(.system(.title3, design: .rounded).weight(.semibold))
+                .foregroundStyle(AppTheme.ink)
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(AppTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private func settingRow(icon: String, title: String, value: String, chevron: Bool = false) -> some View {
