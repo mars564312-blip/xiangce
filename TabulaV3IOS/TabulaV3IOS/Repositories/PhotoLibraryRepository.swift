@@ -1,5 +1,6 @@
 import Foundation
 import Photos
+import UIKit
 
 /// 本地照片仓库（替代 Android 版 LocalImageRepository 的 MediaStore 查询）
 ///
@@ -24,9 +25,7 @@ final class PhotoLibraryRepository {
         result.reserveCapacity(assets.count)
 
         assets.enumerateObjects { asset, _, _ in
-            // isTrashed 为 iOS 14+ API，本工程部署目标 iOS 17，可直接使用
-            guard !asset.isTrashed else { return }
-
+            // PHAsset 没有公开的 isTrashed 属性；fetchAssets 默认已排除"最近删除"的照片
             let collectionNames = Self.albumNames(for: asset)
             result.append(Self.map(asset: asset, bucketDisplayName: collectionNames.first))
         }
@@ -107,16 +106,18 @@ final class PhotoLibraryRepository {
 
     private static func map(asset: PHAsset, bucketDisplayName: String?) -> ImageFile {
         let creationDate = asset.creationDate ?? asset.modificationDate ?? Date()
+        // PHAsset 不提供文件名/方向属性；通过 KVC 取 filename（兼容），方向统一记 0（缩略图已自动纠正）
+        let filename = asset.value(forKey: "filename") as? String
         return ImageFile(
             id: asset.localIdentifier,
             assetIdentifier: asset.localIdentifier,
-            displayName: asset.originalFilename ?? "IMG_\(Int64(creationDate.milliseconds)).jpg",
+            displayName: filename ?? "IMG_\(Int64(creationDate.milliseconds)).jpg",
             dateModified: Int64((asset.modificationDate ?? creationDate).milliseconds),
             size: 0, // PHAsset 不直接暴露文件大小；按需用 requestImageDataAndOrientation 取
             width: asset.pixelWidth,
             height: asset.pixelHeight,
             bucketDisplayName: bucketDisplayName,
-            orientation: Int(asset.orientation.rawValue) // 0 = 未旋转，与 Android EXIF 语义近似
+            orientation: 0 // Photos 框架返回的 UIImage 已按 EXIF 纠正，无需额外旋转
         )
     }
 
