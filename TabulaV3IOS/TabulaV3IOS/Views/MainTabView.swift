@@ -43,10 +43,10 @@ struct CloverMark: View {
             let leaf = s * 0.46
             let off = s * 0.25
             ZStack {
-                heart(.red, .degrees(-45), CGSize(x: -off, y: -off), leaf)
-                heart(Color(uiColor: UIColor(red: 1.0, green: 0.80, blue: 0.0, alpha: 1)), .degrees(45), CGSize(x: off, y: -off), leaf)
-                heart(AppTheme.clover, .degrees(135), CGSize(x: -off, y: off), leaf)
-                heart(Color.blue, .degrees(-135), CGSize(x: off, y: off), leaf)
+                heart(.red, .degrees(-45), CGSize(width: -off, height: -off), leaf)
+                heart(Color(uiColor: UIColor(red: 1.0, green: 0.80, blue: 0.0, alpha: 1)), .degrees(45), CGSize(width: off, height: -off), leaf)
+                heart(AppTheme.clover, .degrees(135), CGSize(width: -off, height: off), leaf)
+                heart(Color.blue, .degrees(-135), CGSize(width: off, height: off), leaf)
             }
             .frame(width: s, height: s)
         }
