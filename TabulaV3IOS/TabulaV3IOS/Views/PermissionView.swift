@@ -41,7 +41,7 @@ struct PermissionView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
-            .tint(AppTheme.clover)
+            .tint(AppTheme.cloverDeep)
             .controlSize(.large)
             .padding(.horizontal, 40)
 
