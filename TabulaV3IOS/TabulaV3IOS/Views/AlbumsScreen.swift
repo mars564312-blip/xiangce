@@ -72,7 +72,7 @@ private struct AlbumTile: View {
     }
 }
 
-/// 复用缩略图加载（简化版）
+/// 复用缩略图加载（图集封面 / 图集详情 / 相似照片网格共用）
 struct ThumbnailView: View {
     let identifier: String
     private let repository = PhotoLibraryRepository()
@@ -83,12 +83,11 @@ struct ThumbnailView: View {
             if let image { Image(uiImage: image).resizable().scaledToFill() }
             else { Color.secondary.opacity(0.1) }
         }
-        .task {
-            let loaded = await withCheckedContinuation { continuation in
-                _ = repository.requestThumbnail(for: identifier, targetSize: CGSize(width: 240, height: 240)) { img in
-                    continuation.resume(returning: img)
-                }
-            }
+        // id 绑定 identifier：cell 被复用加载下一张时会取消旧任务，避免错位
+        .task(id: identifier) {
+            let loaded = await repository.requestHighQualityImageAsync(
+                for: identifier, targetSize: CGSize(width: 300, height: 300)
+            )
             image = loaded
         }
     }
