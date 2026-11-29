@@ -99,11 +99,9 @@ final class PhotoLibraryViewModel: ObservableObject {
         guard !missing.isEmpty else { return cached }
 
         var result = cached
-        // 有界并发：最多 4 张同时算，算完一批再下一批，避免照片量大时
-        // 瞬间发出几百个 PHImageManager 请求导致内存暴涨 / 被系统杀掉。
-        // 同时限制单次会话最多算 150 张，骨架阶段够用且不拖慢启动。
-        let capped = Array(missing.prefix(150))
-        for batch in capped.chunked(into: 4) {
+        // 有界并发：每批 6 张，算完再下一批。覆盖全部缺失照片，
+        // 避免旧版只算前 150 张导致后面的照片无哈希、相似判定失真。
+        for batch in missing.chunked(into: 6) {
             let computed = await withTaskGroup(of: (String, Int64?).self) { group in
                 for image in batch {
                     group.addTask {
