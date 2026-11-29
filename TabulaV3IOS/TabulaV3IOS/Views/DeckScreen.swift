@@ -1,15 +1,18 @@
 import SwiftUI
 
 /// 卡片整理主界面（Slidebox 式交互 + 减法相册极简布局）
-/// - 上滑删除 / 下滑收藏 / 左滑跳过 / 右滑回看
-/// - 底部相册快捷栏：点一下即归类当前照片
-/// - 顶部撤销按钮：撤销最近一步操作
+/// - 上滑 / 下滑：动作由设置里的「手势设置」决定（默认上滑删除、下滑收藏）
+/// - 左滑跳过 / 右滑回看；底部相册栏点一下即归类
+/// - 删除前是否二次确认由设置开关决定
 struct DeckScreen: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
     @State private var currentIndex = 0
     @State private var selectedAlbumID: String?
     @State private var showingAlbumPicker = false
+    @State private var pendingDeleteID: String?
+
+    private var settings: SwipeSettings { viewModel.swipeSettings }
 
     private var pendingImages: [ImageFile] {
         // Android 靠路径前缀排除已归类照片；iOS 里用"是否属于相似组"作为待整理集合
@@ -59,6 +62,23 @@ struct DeckScreen: View {
                 advance()
             }
         }
+        .alert("确认删除", isPresented: Binding(
+            get: { pendingDeleteID != nil },
+            set: { if !$0 { pendingDeleteID = nil } }
+        )) {
+            Button("取消", role: .cancel) { pendingDeleteID = nil }
+            Button("删除", role: .destructive) {
+                if let id = pendingDeleteID {
+                    Task {
+                        await viewModel.deleteImages([id])
+                        advance()
+                    }
+                }
+                pendingDeleteID = nil
+            }
+        } message: {
+            Text("照片将移入「最近删除」，30 天内可在系统「照片」中恢复。")
+        }
     }
 
     // MARK: - 顶部信息栏（极简：进度 + 撤销）
@@ -74,7 +94,7 @@ struct DeckScreen: View {
                 Button {
                     Task { await viewModel.undo() }
                 } label: {
-                    Label("撤销", systemImage: "arrow.uturn.backward")
+                    Label("撤销\(label)", systemImage: "arrow.uturn.backward")
                         .font(.caption.weight(.medium))
                 }
                 .buttonStyle(.plain)
@@ -94,7 +114,9 @@ struct DeckScreen: View {
                 if let image = currentImage {
                     SwipeablePhotoCard(
                         image: image,
-                        isFavorite: viewModel.isFavorite(image)
+                        isFavorite: viewModel.isFavorite(image),
+                        upConfig: settings.up,
+                        downConfig: settings.down
                     ) { action in
                         handle(action, for: image)
                     }
@@ -173,17 +195,25 @@ struct DeckScreen: View {
 
     private func handle(_ action: SwipeablePhotoCard.SwipeAction, for image: ImageFile) {
         switch action {
-        case .delete:
-            Task {
-                await viewModel.deleteImages([image.id])
-                advance()
-            }
-        case .favorite:
-            Task { await viewModel.toggleFavorite(image: image) }
+        case .up:
+            perform(settings.up, for: image)
+        case .down:
+            perform(settings.down, for: image)
         case .skip:
             advance()
         case .previous:
             currentIndex = max(0, currentIndex - 1)
+        }
+    }
+
+    private func perform(_ config: SwipeActionConfig, for image: ImageFile) {
+        if config.kind == .delete && settings.confirmBeforeDelete {
+            pendingDeleteID = image.id
+            return
+        }
+        Task {
+            let shouldAdvance = await viewModel.applySwipeAction(config, to: image)
+            if shouldAdvance { advance() }
         }
     }
 
