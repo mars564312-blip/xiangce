@@ -5,6 +5,13 @@ struct SettingsScreen: View {
     @EnvironmentObject private var permission: PhotoPermissionManager
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
+    @State private var editingDirection: SwipeDirection?
+
+    enum SwipeDirection: String, Identifiable {
+        case up, down
+        var id: String { rawValue }
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 28) {
@@ -35,6 +42,60 @@ struct SettingsScreen: View {
                     }
                     .padding(14)
                     .surfaceCard()
+                }
+
+                // 手势设置
+                VStack(spacing: 12) {
+                    SectionTitle(text: "整理手势")
+                    VStack(spacing: 0) {
+                        Button {
+                            editingDirection = .up
+                        } label: {
+                            settingRow(
+                                icon: "arrow.up",
+                                title: "上滑动作",
+                                value: viewModel.swipeLabel(viewModel.swipeSettings.up),
+                                chevron: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 36)
+
+                        Button {
+                            editingDirection = .down
+                        } label: {
+                            settingRow(
+                                icon: "arrow.down",
+                                title: "下滑动作",
+                                value: viewModel.swipeLabel(viewModel.swipeSettings.down),
+                                chevron: true
+                            )
+                        }
+                        .buttonStyle(.plain)
+
+                        Divider().padding(.leading, 36)
+
+                        Toggle(isOn: $viewModel.swipeSettings.confirmBeforeDelete.animation()) {
+                            HStack(spacing: 12) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.body)
+                                    .foregroundStyle(AppTheme.clover)
+                                    .frame(width: 24)
+                                Text("删除前确认")
+                                    .font(.subheadline)
+                                    .foregroundStyle(AppTheme.ink)
+                            }
+                        }
+                        .padding(.vertical, 6)
+                    }
+                    .padding(14)
+                    .surfaceCard()
+
+                    Text("上滑/下滑可设为删除、收藏、归类到相册、跳过或无操作；关闭确认后滑动删除即刻生效。")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 // 照片权限
@@ -92,6 +153,10 @@ struct SettingsScreen: View {
         .appCanvas()
         .navigationTitle("设置")
         .navigationBarTitleDisplayMode(.large)
+        .sheet(item: $editingDirection) { direction in
+            SwipeConfigSheet(direction: direction)
+                .environmentObject(viewModel)
+        }
     }
 
     private func settingRow(icon: String, title: String, value: String, chevron: Bool = false) -> some View {
@@ -117,5 +182,115 @@ struct SettingsScreen: View {
         }
         .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
         .contentShape(Rectangle())
+    }
+}
+
+/// 单个方向的手势配置弹层：选动作类型 + 归类时选相册
+private struct SwipeConfigSheet: View {
+    let direction: SettingsScreen.SwipeDirection
+    @EnvironmentObject private var viewModel: PhotoLibraryViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    private var binding: Binding<SwipeActionConfig> {
+        switch direction {
+        case .up: return $viewModel.swipeSettings.up
+        case .down: return $viewModel.swipeSettings.down
+        }
+    }
+
+    private var title: String { direction == .up ? "上滑动作" : "下滑动作" }
+    private var icon: String { direction == .up ? "arrow.up" : "arrow.down" }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(SwipeActionConfig.Kind.allCases) { kind in
+                        Button {
+                            var updated = binding.wrappedValue
+                            updated.kind = kind
+                            if kind != .classify {
+                                updated.albumID = nil
+                                updated.albumName = nil
+                            }
+                            binding.wrappedValue = updated
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: kind.symbol)
+                                    .frame(width: 24)
+                                    .foregroundStyle(AppTheme.clover)
+                                Text(kind.label)
+                                    .foregroundStyle(AppTheme.ink)
+                                Spacer()
+                                if binding.wrappedValue.kind == kind {
+                                    Image(systemName: "checkmark")
+                                        .foregroundStyle(AppTheme.clover)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                } header: {
+                    Text("滑动时执行")
+                }
+
+                if binding.wrappedValue.kind == .classify {
+                    Section {
+                        let albums = viewModel.albums.filter { !$0.isHidden }
+                        if albums.isEmpty {
+                            Text("还没有图集，请先在「图集」页新建")
+                                .font(.subheadline)
+                                .foregroundStyle(AppTheme.muted)
+                        } else {
+                            ForEach(albums) { album in
+                                Button {
+                                    var updated = binding.wrappedValue
+                                    updated.albumID = album.id
+                                    updated.albumName = album.name
+                                    binding.wrappedValue = updated
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        if let color = album.color {
+                                            Circle().fill(Color(argb: color)).frame(width: 10, height: 10)
+                                        } else {
+                                            Image(systemName: "folder.fill")
+                                                .foregroundStyle(AppTheme.clover)
+                                                .frame(width: 10)
+                                        }
+                                        Text(album.name)
+                                            .foregroundStyle(AppTheme.ink)
+                                        Spacer()
+                                        if binding.wrappedValue.albumID == album.id {
+                                            Image(systemName: "checkmark")
+                                                .foregroundStyle(AppTheme.clover)
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    } header: {
+                        Text("归类到")
+                    }
+                }
+
+                Section {
+                    Text("默认：上滑删除、下滑收藏。归类动作需先选好目标相册，照片会直接归入其中。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.muted)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .foregroundStyle(AppTheme.clover)
+                }
+            }
+        }
+        .tint(AppTheme.clover)
     }
 }
