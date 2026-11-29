@@ -31,13 +31,9 @@ struct PhotoCardView: View {
             .padding(12)
         }
         .task {
-            let size = await UIScreen.main.scale > 2
-                ? CGSize(width: 600, height: 600) : CGSize(width: 300, height: 300)
-            let loaded = await withCheckedContinuation { continuation in
-                _ = repository.requestThumbnail(for: image.assetIdentifier, targetSize: size) { img in
-                    continuation.resume(returning: img)
-                }
-            }
+            let loaded = await repository.requestThumbnailAsync(
+                for: image.assetIdentifier, targetSize: CGSize(width: 300, height: 300)
+            )
             thumbnail = loaded
         }
     }
