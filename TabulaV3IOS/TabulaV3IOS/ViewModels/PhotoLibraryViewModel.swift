@@ -13,10 +13,58 @@ final class PhotoLibraryViewModel: ObservableObject {
 
     @Published var sortOrder: SortOrder = .dateModifiedDesc
 
+    /// Slidebox 式撤销栈：记录最近一步操作，支持"撤销上一步"
+    @Published private(set) var lastActionLabel: String?
+    private var undoStack: [UndoAction] = []
+
+    /// 操作反馈（如"已收藏""已归类"，短暂显示）
+    @Published var toastMessage: String?
+
     private let repository = PhotoLibraryRepository()
     private let albumManager = AlbumManager.shared
     private let permissionManager = PhotoPermissionManager.shared
     private let detector = SimilarGroupDetector()
+
+    // MARK: - 撤销（对应 Slidebox "Undo any change"）
+
+    private enum UndoAction {
+        case favorite(assetID: String, to: Bool)
+        case delete(assetIDs: [String])
+        case classify(assetIDs: [String], albumID: String)
+
+        var label: String {
+            switch self {
+            case .favorite: return "收藏"
+            case .delete: return "删除"
+            case .classify: return "归类"
+            }
+        }
+    }
+
+    var canUndo: Bool { !undoStack.isEmpty }
+
+    /// 撤销最近一步操作
+    func undo() async {
+        guard let action = undoStack.popLast() else { return }
+        do {
+            switch action {
+            case .favorite(let assetID, let to):
+                try await repository.setFavorite(assetIdentifier: assetID, favorite: !to)
+            case .delete(let assetIDs):
+                try await repository.restoreAssets(identifiers: assetIDs)
+            case .classify(let assetIDs, let albumID):
+                if let album = albums.first(where: { $0.id == albumID }) {
+                    try await albumManager.remove(assetIdentifiers: assetIDs, from: album)
+                }
+            }
+            await load()
+            toastMessage = "已撤销：\(action.label)"
+        } catch {
+            undoStack.append(action)
+            errorMessage = "撤销失败：\(error.localizedDescription)"
+        }
+        lastActionLabel = undoStack.last?.label
+    }
 
     // MARK: - 加载
 
@@ -74,31 +122,55 @@ final class PhotoLibraryViewModel: ObservableObject {
         return result
     }
 
-    // MARK: - 操作
+    // MARK: - 操作（Slidebox 式：上滑删除 / 下滑收藏 / 点相册归类，均可撤销）
 
-    /// 归类：把选中的照片加入相册
+    /// 归类：把选中的照片加入相册（入撤销栈）
     @MainActor
     func addImages(_ ids: [String], to album: Album) async {
         do {
             try await albumManager.add(assetIdentifiers: ids, to: album)
             albums = albumManager.albums
+            undoStack.append(.classify(assetIDs: ids, albumID: album.id))
+            lastActionLabel = "归类"
+            toastMessage = "已归入「\(album.name)」"
+            await load()
         } catch {
             errorMessage = error.localizedDescription
         }
     }
 
-    /// 删除照片 → iOS 移入"最近删除"（对应 Android moveToTrash）
+    /// 删除照片 → iOS 移入"最近删除"（对应 Android moveToTrash / Slidebox 上滑删除）
     func deleteImages(_ ids: [String]) async {
-        let assets = ids.compactMap { repository.asset(withIdentifier: $0) }
-        guard !assets.isEmpty else { return }
+        guard !ids.isEmpty else { return }
         do {
-            try await PHPhotoLibrary.shared().performChanges {
-                PHAssetChangeRequest.deleteAssets(NSArray(array: assets))
-            }
+            try await repository.deleteAssets(identifiers: ids)
+            undoStack.append(.delete(assetIDs: ids))
+            lastActionLabel = "删除"
+            toastMessage = "已删除，可在「最近删除」恢复"
             await load()
         } catch {
             errorMessage = "删除失败：\(error.localizedDescription)"
         }
+    }
+
+    /// 切换收藏（Slidebox 下滑），入撤销栈
+    func toggleFavorite(image: ImageFile) async {
+        let assetID = image.assetIdentifier
+        let to = !repository.isFavorite(assetIdentifier: assetID)
+        do {
+            try await repository.setFavorite(assetIdentifier: assetID, favorite: to)
+            undoStack.append(.favorite(assetID: assetID, to: to))
+            lastActionLabel = "收藏"
+            toastMessage = to ? "已收藏 ★" : "已取消收藏"
+            await load()
+        } catch {
+            errorMessage = "收藏失败：\(error.localizedDescription)"
+        }
+    }
+
+    /// 当前照片是否收藏
+    func isFavorite(_ image: ImageFile) -> Bool {
+        repository.isFavorite(assetIdentifier: image.assetIdentifier)
     }
 
     func createAlbum(name: String, color: Int64? = nil) async {
