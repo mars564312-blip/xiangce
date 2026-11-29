@@ -6,21 +6,19 @@ struct SimilarGroupsView: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
     var body: some View {
-        Group {
-            if viewModel.similarGroups.isEmpty {
-                ContentUnavailableView("没有发现相似照片", systemImage: "square.on.square")
-            } else {
-                List(viewModel.similarGroups) { group in
-                    NavigationLink {
-                        SimilarGroupCompareView(group: group)
-                    } label: {
-                        HStack {
-                            Image(systemName: "square.on.square")
-                                .foregroundStyle(.accentColor)
-                            Text("\(group.size) 张相似照片")
-                            Spacer()
-                            Text(durationLabel(group.durationMs)).font(.caption).foregroundStyle(.secondary)
-                        }
+        if viewModel.similarGroups.isEmpty {
+            ContentUnavailableView("没有发现相似照片", systemImage: "square.on.square")
+        } else {
+            List(viewModel.similarGroups) { group in
+                NavigationLink {
+                    SimilarGroupCompareView(group: group)
+                } label: {
+                    HStack {
+                        Image(systemName: "square.on.square")
+                            .foregroundStyle(.accentColor)
+                        Text("\(group.size) 张相似照片")
+                        Spacer()
+                        Text(durationLabel(group.durationMs)).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
