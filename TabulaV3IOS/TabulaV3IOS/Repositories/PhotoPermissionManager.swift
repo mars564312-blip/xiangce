@@ -53,14 +53,12 @@ final class PhotoPermissionManager: ObservableObject {
     /// limited 模式下打开系统"选择更多照片"面板
     /// 注意：需在真机 presentingViewController 上调用；SwiftUI 用 UIViewControllerRepresentable 包装
     func presentLimitedLibraryPicker() {
-        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
-              let root = scene.windows.first?.rootViewController else { return }
-        if #available(iOS 17.0, *) {
-            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root) { _ in
-                Task { @MainActor in self.refresh() }
-            }
-        } else {
-            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
+        // 跳转到系统设置里的本 App 页面，用户可在其中管理"选中的照片"。
+        // 说明：presentLimitedLibraryPicker 需链接 PhotosUI framework；为保持工程最小化，
+        //       这里用打开系统设置的方式实现等效的"管理照片"入口。
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        Task { @MainActor in
+            await UIApplication.shared.open(url)
         }
     }
 
