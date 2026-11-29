@@ -198,6 +198,68 @@ final class PhotoLibraryRepository {
         // no-op: 需用户到系统照片 App 的"最近删除"中手动恢复
     }
 
+    // MARK: - 智能清理（截图 / 连拍 / 模糊）
+
+    /// 加载截图（PHAsset.mediaSubtypes 含 .photoScreenshot）
+    func loadScreenshots() async -> [ImageFile] {
+        let options = PHFetchOptions()
+        options.predicate = NSPredicate(
+            format: "(mediaSubtypes & %d) != 0",
+            PHAssetMediaSubtype.photoScreenshot.rawValue
+        )
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let assets = PHAsset.fetchAssets(with: .image, options: options)
+        var result: [ImageFile] = []
+        assets.enumerateObjects { asset, _, _ in
+            result.append(Self.map(asset: asset, bucketDisplayName: nil))
+        }
+        return result
+    }
+
+    /// 加载连拍组：把同一 burstIdentifier 的照片聚合，只保留 ≥2 张的组
+    func loadBurstGroups() async -> [[ImageFile]] {
+        let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let assets = PHAsset.fetchAssets(with: .image, options: options)
+
+        var groups: [String: [PHAsset]] = [:]
+        assets.enumerateObjects { asset, _, _ in
+            if let burstID = asset.burstIdentifier, !burstID.isEmpty {
+                groups[burstID, default: []].append(asset)
+            }
+        }
+        return groups.values
+            .filter { $0.count >= 2 }
+            .map { group in
+                group.map { Self.map(asset: $0, bucketDisplayName: nil) }
+            }
+    }
+
+    /// 加载可能模糊的照片：用小尺寸缩略图算拉普拉斯方差，低于阈值视为模糊。
+    /// 限制扫描前 400 张，避免照片量大时卡顿。
+    func loadBlurryImages(limit: Int = 400) async -> [ImageFile] {
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        let assets = PHAsset.fetchAssets(with: .image, options: options)
+        let total = min(assets.count, limit)
+        var result: [ImageFile] = []
+
+        for index in 0..<total {
+            let asset = assets.object(at: index)
+            guard let thumb = await requestThumbnailAsync(
+                for: asset.localIdentifier,
+                targetSize: CGSize(width: 120, height: 120)
+            ) else { continue }
+            guard let variance = PerceptualHash.blurVariance(thumb) else { continue }
+            // 拉普拉斯方差越小越模糊；阈值 60 为经验值
+            if variance < 60 {
+                result.append(Self.map(asset: asset, bucketDisplayName: nil))
+            }
+        }
+        return result
+    }
+
     // MARK: - 映射
 
     private static func map(asset: PHAsset, bucketDisplayName: String?) -> ImageFile {
