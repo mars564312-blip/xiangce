@@ -25,6 +25,7 @@ struct AlbumPickerSheet: View {
             }
             .navigationTitle("选择图集")
             .navigationBarTitleDisplayMode(.inline)
+            .tint(AppTheme.clover)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
