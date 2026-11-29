@@ -55,7 +55,13 @@ final class PhotoPermissionManager: ObservableObject {
     func presentLimitedLibraryPicker() {
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
               let root = scene.windows.first?.rootViewController else { return }
-        PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
+        if #available(iOS 17.0, *) {
+            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root) { _ in
+                Task { @MainActor in self.refresh() }
+            }
+        } else {
+            PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: root)
+        }
     }
 
     private static func map(_ status: PHAuthorizationStatus) -> PhotoPermissionState {
