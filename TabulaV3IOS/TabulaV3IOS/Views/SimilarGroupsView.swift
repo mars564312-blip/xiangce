@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 相似照片分组列表（减法风格 + Slidebox 式取舍）
+/// 相似照片分组列表（统一减法风格 + Slidebox 式取舍）
 struct SimilarGroupsView: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
@@ -14,31 +14,28 @@ struct SimilarGroupsView: View {
     @ViewBuilder
     private var content: some View {
         if viewModel.similarGroups.isEmpty {
-            ContentUnavailableView("没有发现相似照片", systemImage: "square.on.square")
+            ContentUnavailableView {
+                Label("没有发现相似照片", systemImage: "square.on.square")
+            } description: {
+                Text("当检测到时间接近、画面相似的照片时，会在这里分组显示")
+            }
         } else {
             ScrollView {
-                LazyVStack(spacing: 12) {
+                LazyVStack(spacing: 14) {
                     ForEach(viewModel.similarGroups) { group in
-                        NavigationLink(value: group.id) {
+                        NavigationLink {
+                            SimilarGroupCompareView(group: group)
+                        } label: {
                             SimilarGroupRow(group: group)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, AppTheme.pad)
                 .padding(.top, 8)
-            }
-            .navigationDestination(for: String.self) { groupID in
-                if let group = viewModel.similarGroups.first(where: { $0.id == groupID }) {
-                    SimilarGroupCompareView(group: group)
-                }
+                .padding(.bottom, 28)
             }
         }
-    }
-
-    private func durationLabel(_ ms: Int64) -> String {
-        let minutes = ms / 60_000
-        return minutes < 1 ? "1分钟内" : "\(minutes)分钟内"
     }
 }
 
@@ -47,20 +44,21 @@ private struct SimilarGroupRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
+            // 三张叠放的缩略图预览
             ZStack {
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(AppTheme.clover.opacity(0.10))
+                AppTheme.surface
                 Image(systemName: "square.on.square")
-                    .font(.title3)
+                    .font(.title2)
                     .foregroundStyle(AppTheme.clover)
             }
-            .frame(width: 52, height: 52)
+            .frame(width: 56, height: 56)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text("\(group.size) 张相似照片")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(AppTheme.ink)
-                Text("拍摄于\(durationLabel(group.durationMs))")
+                Text("时间跨度 \(durationLabel(group.durationMs))")
                     .font(.caption)
                     .foregroundStyle(AppTheme.muted)
             }
@@ -70,12 +68,12 @@ private struct SimilarGroupRow: View {
                 .foregroundStyle(AppTheme.muted)
         }
         .padding(14)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .surfaceCard(corner: 16)
     }
 
     private func durationLabel(_ ms: Int64) -> String {
         let minutes = ms / 60_000
-        return minutes < 1 ? "1分钟内" : "\(minutes)分钟内"
+        return minutes < 1 ? "1 分钟内" : "约 \(minutes) 分钟"
     }
 }
 
@@ -87,17 +85,22 @@ private struct SimilarGroupCompareView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Set<String> = []
     @State private var showingConfirm = false
+    @State private var viewingImage: ImageFile?
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 8)]
+    private let columns = [GridItem(.adaptive(minimum: 100), spacing: 10)]
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: columns, spacing: 8) {
+            LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(group.images) { image in
                     ZStack(alignment: .topTrailing) {
                         ThumbnailView(identifier: image.assetIdentifier)
                             .aspectRatio(1, contentMode: .fill)
                             .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12)
+                                    .strokeBorder(selected.contains(image.id) ? AppTheme.clover : Color.clear, lineWidth: 3)
+                            )
 
                         if selected.contains(image.id) {
                             Image(systemName: "checkmark.circle.fill")
@@ -106,6 +109,7 @@ private struct SimilarGroupCompareView: View {
                                 .padding(8)
                         }
                     }
+                    .contentShape(Rectangle())
                     .onTapGesture {
                         if selected.contains(image.id) {
                             selected.remove(image.id)
@@ -113,9 +117,12 @@ private struct SimilarGroupCompareView: View {
                             selected.insert(image.id)
                         }
                     }
+                    .onLongPressGesture {
+                        viewingImage = image
+                    }
                 }
             }
-            .padding(12)
+            .padding(AppTheme.pad)
         }
         .appCanvas()
         .navigationTitle("\(group.size) 张对比")
@@ -131,11 +138,9 @@ private struct SimilarGroupCompareView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
-                if !selected.isEmpty {
-                    Text("已选 \(selected.count) 张 · 至少保留 1 张")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.muted)
-                }
+                Text("点按勾选要删除的照片 · 长按查看大图")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.muted)
                 HStack(spacing: 12) {
                     Button {
                         selected.removeAll()
@@ -148,7 +153,7 @@ private struct SimilarGroupCompareView: View {
                     Button(role: .destructive) {
                         showingConfirm = true
                     } label: {
-                        Label(selected.isEmpty ? "保留这张，删除其余" : "删除所选 \(selected.count) 张", systemImage: "trash")
+                        Label(selected.isEmpty ? "保留一张，删除其余" : "删除所选 \(selected.count) 张", systemImage: "trash")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
@@ -171,5 +176,70 @@ private struct SimilarGroupCompareView: View {
         } message: {
             Text("照片将移入「最近删除」，30 天内可恢复。每组至少保留 1 张。")
         }
+        .sheet(item: $viewingImage) { image in
+            PhotoPreviewSheet(image: image)
+        }
+    }
+}
+
+/// 点击大图预览（可缩放）
+private struct PhotoPreviewSheet: View {
+    let image: ImageFile
+    private let repository = PhotoLibraryRepository()
+    @State private var full: UIImage?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                AppTheme.canvas.ignoresSafeArea()
+                if let full {
+                    ZoomableImageView(uiImage: full)
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationTitle(image.displayName)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+        .task {
+            let px = UIScreen.main.bounds.width * UIScreen.main.scale
+            full = await repository.requestHighQualityImageAsync(
+                for: image.assetIdentifier,
+                targetSize: CGSize(width: px, height: px)
+            )
+        }
+    }
+}
+
+/// 支持双击缩放 / 捏合的图视图
+private struct ZoomableImageView: View {
+    let uiImage: UIImage
+    @State private var scale: CGFloat = 1
+
+    var body: some View {
+        Image(uiImage: uiImage)
+            .resizable()
+            .scaledToFit()
+            .scaleEffect(scale)
+            .gesture(
+                TapGesture(count: 2).onEnded {
+                    withAnimation { scale = scale > 1 ? 1 : 2.5 }
+                }
+            )
+            .gesture(
+                MagnificationGesture()
+                    .onChanged { scale = $0 }
+                    .onEnded { _ in
+                        withAnimation {
+                            scale = min(max(scale, 1), 4)
+                        }
+                    }
+            )
     }
 }
