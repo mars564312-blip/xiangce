@@ -6,6 +6,12 @@ struct SimilarGroupsView: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
     var body: some View {
+        content
+            .navigationTitle("相似照片")
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if viewModel.similarGroups.isEmpty {
             ContentUnavailableView("没有发现相似照片", systemImage: "square.on.square")
         } else {
@@ -23,7 +29,6 @@ struct SimilarGroupsView: View {
                 }
             }
         }
-        .navigationTitle("相似照片")
     }
 
     private func durationLabel(_ ms: Int64) -> String {
