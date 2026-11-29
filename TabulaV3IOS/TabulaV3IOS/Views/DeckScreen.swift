@@ -4,20 +4,23 @@ import SwiftUI
 /// - 上滑 / 下滑：动作由设置里的「手势设置」决定（默认上滑删除、下滑收藏）
 /// - 左滑跳过 / 右滑回看；底部相册栏点一下即归类
 /// - 删除前是否二次确认由设置开关决定
+/// - 每次进入按「整理任务」设置随机抽取指定张数
 struct DeckScreen: View {
     @EnvironmentObject private var viewModel: PhotoLibraryViewModel
 
     @State private var currentIndex = 0
     @State private var selectedAlbumID: String?
     @State private var showingAlbumPicker = false
+    @State private var showingUndoHistory = false
     @State private var pendingDeleteID: String?
 
     private var settings: SwipeSettings { viewModel.swipeSettings }
 
+    /// 当前任务里的照片（按抽取顺序，且仍在照片库中）
     private var pendingImages: [ImageFile] {
-        // Android 靠路径前缀排除已归类照片；iOS 里用"是否属于相似组"作为待整理集合
-        let groupedIDs = Set(viewModel.similarGroups.flatMap { $0.images.map(\.id) })
-        return viewModel.images.filter { !groupedIDs.contains($0.id) }
+        viewModel.taskImageIDs.compactMap { id in
+            viewModel.images.first { $0.id == id }
+        }
     }
 
     private var currentImage: ImageFile? {
@@ -41,15 +44,29 @@ struct DeckScreen: View {
                             Text(order.label).tag(order)
                         }
                     }
+                    Divider()
+                    Button {
+                        viewModel.startNewTask()
+                        currentIndex = 0
+                    } label: {
+                        Label("换一批", systemImage: "shuffle")
+                    }
                 } label: {
-                    Image(systemName: "arrow.up.arrow.down")
+                    Image(systemName: "ellipsis.circle")
                 }
             }
         }
         .sheet(isPresented: $showingAlbumPicker) {
             AlbumPickerSheet(selectedID: $selectedAlbumID)
         }
-        .task(id: viewModel.sortOrder) { await viewModel.load() }
+        .sheet(isPresented: $showingUndoHistory) {
+            UndoHistorySheet()
+                .environmentObject(viewModel)
+        }
+        .task {
+            await viewModel.load()
+            if viewModel.taskImageIDs.isEmpty { viewModel.startNewTask() }
+        }
         .onChange(of: pendingImages.count) { _, newCount in
             currentIndex = min(currentIndex, max(0, newCount - 1))
         }
@@ -81,25 +98,32 @@ struct DeckScreen: View {
         }
     }
 
-    // MARK: - 顶部信息栏（极简：进度 + 撤销）
+    // MARK: - 顶部信息栏（进度 + 今日统计 + 撤销）
     private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("还剩 \(max(0, pendingImages.count - currentIndex)) 张")
-                .font(.system(.subheadline, design: .rounded).weight(.medium))
-                .foregroundStyle(AppTheme.ink)
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("还剩 \(max(0, pendingImages.count - currentIndex)) 张")
+                    .font(.system(.subheadline, design: .rounded).weight(.medium))
+                    .foregroundStyle(AppTheme.ink)
 
-            Spacer()
+                Spacer()
 
-            if let label = viewModel.lastActionLabel, viewModel.canUndo {
-                Button {
-                    Task { await viewModel.undo() }
-                } label: {
-                    Label("撤销\(label)", systemImage: "arrow.uturn.backward")
-                        .font(.caption.weight(.medium))
+                HStack(spacing: 14) {
+                    if viewModel.canUndo {
+                        Button {
+                            showingUndoHistory = true
+                        } label: {
+                            Label("撤销 \(viewModel.undoCount)", systemImage: "arrow.uturn.backward")
+                                .font(.caption.weight(.medium))
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(AppTheme.clover)
+                    }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(AppTheme.clover)
             }
+            Text("今日 \(viewModel.todayCount) 张 · 本批 \(viewModel.taskSettings.batchSize) 张")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.muted)
         }
         .padding(.horizontal, 24)
         .padding(.top, 4)
@@ -122,15 +146,27 @@ struct DeckScreen: View {
                     }
                     .frame(width: side, height: side)
 
-                    Text("\(currentIndex + 1) / \(pendingImages.count)")
+                    Text("\(min(currentIndex + 1, pendingImages.count)) / \(pendingImages.count)")
                         .font(.caption)
                         .foregroundStyle(AppTheme.muted)
                 } else {
-                    ContentUnavailableView(
-                        "都整理好了",
-                        systemImage: "checkmark.circle",
-                        description: Text("没有待整理的照片了")
-                    )
+                    VStack(spacing: 18) {
+                        ContentUnavailableView(
+                            "本批已整理完",
+                            systemImage: "checkmark.circle",
+                            description: Text("换一批继续，或去设置调整每批张数")
+                        )
+                        Button {
+                            viewModel.startNewTask()
+                            currentIndex = 0
+                        } label: {
+                            Label("换一批", systemImage: "shuffle")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.cloverDeep)
+                        .padding(.horizontal, 48)
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
@@ -220,6 +256,63 @@ struct DeckScreen: View {
 
     private func advance() {
         currentIndex = min(currentIndex + 1, max(0, pendingImages.count - 1))
+    }
+}
+
+/// 撤销历史弹层：列出最近操作，可逐条撤销或一键撤销全部
+private struct UndoHistorySheet: View {
+    @EnvironmentObject private var viewModel: PhotoLibraryViewModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if viewModel.undoHistory.isEmpty {
+                    ContentUnavailableView("暂无可撤销的操作", systemImage: "arrow.uturn.backward")
+                } else {
+                    List {
+                        ForEach(Array(viewModel.undoHistory.enumerated()), id: \.offset) { index, label in
+                            HStack(spacing: 12) {
+                                Image(systemName: "\(index + 1).circle")
+                                    .foregroundStyle(AppTheme.clover)
+                                Text("撤销：\(label)")
+                                    .foregroundStyle(AppTheme.ink)
+                                Spacer()
+                            }
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                Task { await viewModel.undo() }
+                            }
+                        }
+                    }
+                }
+            }
+            .appCanvas()
+            .navigationTitle("撤销历史")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                        .foregroundStyle(AppTheme.clover)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if !viewModel.undoHistory.isEmpty {
+                    Button("撤销全部 \(viewModel.undoCount) 步") {
+                        Task {
+                            for _ in 0..<viewModel.undoCount {
+                                await viewModel.undo()
+                            }
+                            dismiss()
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.cloverDeep)
+                    .padding()
+                }
+            }
+        }
+        .tint(AppTheme.cloverDeep)
     }
 }
 
