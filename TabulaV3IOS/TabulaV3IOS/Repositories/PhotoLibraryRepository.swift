@@ -37,6 +37,35 @@ final class PhotoLibraryRepository {
         }
     }
 
+    /// 高质量异步加载（用于 UI 展示）：
+    /// Photos 的 requestImage 在 .opportunistic 下会先回调一张 degraded 低清图，
+    /// 再回调最终高清图。这里跳过 degraded 中间图，只取最终清晰版本；
+    /// 门闩兜底确保 continuation 只 resume 一次，避免二次 resume 崩溃。
+    func requestHighQualityImageAsync(for assetIdentifier: String, targetSize: CGSize) async -> UIImage? {
+        await withCheckedContinuation { continuation in
+            let gate = OnceGate()
+            guard let asset = asset(withIdentifier: assetIdentifier) else {
+                continuation.resume(returning: nil)
+                return
+            }
+            let options = PHImageRequestOptions()
+            options.deliveryMode = .opportunistic
+            options.resizeMode = .fast
+            options.isNetworkAccessAllowed = true
+
+            _ = imageManager.requestImage(
+                for: asset,
+                targetSize: targetSize,
+                contentMode: .aspectFit,
+                options: options
+            ) { image, info in
+                let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) ?? false
+                guard !isDegraded else { return }
+                gate.fire { continuation.resume(returning: image) }
+            }
+        }
+    }
+
     /// 加载全部照片（对应 loadAllData）
     /// - Tabula 图集内的照片无需像 Android 那样靠路径前缀排除，
     ///   因为 iOS 的照片加入 Album 不产生副本、不新增 asset。
