@@ -83,15 +83,18 @@ final class SimilarGroupDetector {
         let diffSeconds = abs(a.dateModified - b.dateModified) / 1000
 
         // 时间 0-25
-        score += switch diffSeconds {
-        case ..<5: 25
-        case ..<30: 22
-        case ..<60: 18
-        case ..<180: 14
-        case ..<300: 10
-        case ..<600: 5
-        default: 0
-        }
+        let timeScore: Float = {
+            switch diffSeconds {
+            case ..<5: return 25
+            case ..<30: return 22
+            case ..<60: return 18
+            case ..<180: return 14
+            case ..<300: return 10
+            case ..<600: return 5
+            default: return 0
+            }
+        }()
+        score += timeScore
 
         // 尺寸 0-20
         if a.actualWidth == b.actualWidth && a.actualHeight == b.actualHeight {
@@ -104,13 +107,16 @@ final class SimilarGroupDetector {
 
         // 文件大小 0-10
         let sizeDiffPercent = Float(abs(a.size - b.size)) / Float(max(a.size, 1))
-        score += switch sizeDiffPercent {
-        case ..<0.05: 10
-        case ..<0.10: 8
-        case ..<0.20: 5
-        case ..<0.30: 2
-        default: 0
-        }
+        let sizeScore: Float = {
+            switch sizeDiffPercent {
+            case ..<0.05: return 10
+            case ..<0.10: return 8
+            case ..<0.20: return 5
+            case ..<0.30: return 2
+            default: return 0
+            }
+        }()
+        score += sizeScore
 
         // 同相册 0-5
         if let bucket = a.bucketDisplayName, bucket == b.bucketDisplayName { score += 5 }
