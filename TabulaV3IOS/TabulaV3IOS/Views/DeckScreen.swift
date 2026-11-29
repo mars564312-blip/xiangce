@@ -88,30 +88,31 @@ struct DeckScreen: View {
 
     // MARK: - 卡片区
     private var cardStack: some View {
-        Group {
-            if let image = currentImage {
-                SwipeablePhotoCard(
-                    image: image,
-                    isFavorite: viewModel.isFavorite(image)
-                ) { action in
-                    handle(action, for: image)
-                }
-                .padding(.horizontal, 26)
+        GeometryReader { geo in
+            let side = min(geo.size.width - 48, geo.size.height - 8)
+            VStack(spacing: 10) {
+                if let image = currentImage {
+                    SwipeablePhotoCard(
+                        image: image,
+                        isFavorite: viewModel.isFavorite(image)
+                    ) { action in
+                        handle(action, for: image)
+                    }
+                    .frame(width: side, height: side)
 
-                // 页指示（轻量）
-                Text("\(currentIndex + 1) / \(pendingImages.count)")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.muted)
-                    .padding(.top, 12)
-            } else {
-                ContentUnavailableView(
-                    "都整理好了",
-                    systemImage: "checkmark.circle",
-                    description: Text("没有待整理的照片了")
-                )
+                    Text("\(currentIndex + 1) / \(pendingImages.count)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.muted)
+                } else {
+                    ContentUnavailableView(
+                        "都整理好了",
+                        systemImage: "checkmark.circle",
+                        description: Text("没有待整理的照片了")
+                    )
+                }
             }
+            .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(maxHeight: .infinity)
     }
 
     // MARK: - 底部相册快捷栏（点相册即归类）
