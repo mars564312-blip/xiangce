@@ -50,8 +50,12 @@ final class PhotoLibraryViewModel: ObservableObject {
             switch action {
             case .favorite(let assetID, let to):
                 try await repository.setFavorite(assetIdentifier: assetID, favorite: !to)
-            case .delete(let assetIDs):
-                try await repository.restoreAssets(identifiers: assetIDs)
+            case .delete:
+                // 系统未提供第三方恢复 API：提示用户到"照片 → 最近删除"手动恢复
+                toastMessage = "请到系统「照片 → 最近删除」恢复"
+                undoStack.append(action)
+                lastActionLabel = undoStack.last?.label
+                return
             case .classify(let assetIDs, let albumID):
                 if let album = albums.first(where: { $0.id == albumID }) {
                     try await albumManager.remove(assetIdentifiers: assetIDs, from: album)
